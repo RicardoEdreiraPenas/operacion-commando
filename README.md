@@ -16,6 +16,10 @@ Juego run-and-gun retro estilo *Commando 2*, hecho **100% con JavaScript vanilla
 |---|---|
 | ![Acción en la ciudad](captura-accion.png) | ![Conduciendo el jeep](captura-jeep.png) |
 
+Controles táctiles en móvil:
+
+![Controles en móvil](captura-movil.png)
+
 ## Características
 
 - **5 mundos** con ambientación propia: jungla al anochecer, desierto, ártico con aurora boreal, ciudad en ruinas y base militar bajo la lluvia
@@ -26,9 +30,13 @@ Juego run-and-gun retro estilo *Commando 2*, hecho **100% con JavaScript vanilla
 - **Airdrops** con armas mejoradas (ametralladora, escopeta, lanzacohetes) que caen por delante del jugador según su velocidad
 - **Sistema de cobertura**: las balas chocan contra cajas y coches destruidos
 - **3 niveles de dificultad** (Recluta / Soldado / Veterano) con scoring multiplicado
+- **Soporte móvil**: controles táctiles con joystick de movimiento, stick de apuntado/disparo y botones en pantalla
+- **Música de fondo** chiptune sintetizada, distinta en cada mundo, con botón de silencio
 - Parallax multicapa estable, clima dinámico (nieve, lluvia, arena, brasas), explosiones con partículas y humo
 
 ## Controles
+
+### Teclado y ratón
 
 | Acción | Tecla |
 |---|---|
@@ -38,6 +46,10 @@ Juego run-and-gun retro estilo *Commando 2*, hecho **100% con JavaScript vanilla
 | Agacharse (cobertura) | S / ↓ |
 | Granada | K / C |
 | Subir / bajar del jeep | E |
+
+### Móvil (táctil)
+
+Gira el teléfono en horizontal. Joystick izquierdo para moverte (empújalo hacia arriba para saltar), stick derecho para apuntar y disparar, y botones en pantalla para granada, jeep y silenciar la música.
 
 ## Ejecutar en local
 

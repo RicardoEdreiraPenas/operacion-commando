@@ -2,13 +2,23 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a12">
 <title>COMMANDO: Cinco Frentes</title>
 <style>
-  html,body{margin:0;height:100%;background:#0a0a12;display:flex;align-items:center;justify-content:center;overflow:hidden}
-  canvas{image-rendering:pixelated;image-rendering:crisp-edges;width:min(100vw,calc(100vh*16/9));height:auto;aspect-ratio:16/9;background:#000;cursor:none}
+  html,body{margin:0;height:100%;background:#0a0a12;display:flex;align-items:center;justify-content:center;overflow:hidden;
+    overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;width:min(100vw,calc(100vh*16/9));height:auto;aspect-ratio:16/9;background:#000;cursor:none;touch-action:none}
+  /* aviso para girar el móvil en vertical */
+  #rot{display:none;position:fixed;inset:0;background:#0a0a12;color:#ffe97a;
+    font:bold 18px monospace;text-align:center;align-items:center;justify-content:center;z-index:9;padding:24px}
+  @media (max-aspect-ratio:1/1) and (pointer:coarse){#rot{display:flex}canvas{opacity:0.12}}
 </style>
 </head>
 <body>
+<div id="rot">📱➡️🔄<br><br>Gira el móvil en horizontal<br>para jugar</div>
 <canvas id="c" width="480" height="270"></canvas>
 <script>
 "use strict";
@@ -52,6 +62,57 @@ const sfx={
   level(){beep(523,0.15,'square',0.08);beep(659,0.15,'square',0.08);beep(784,0.25,'square',0.08);},
   bossHit(){beep(200,0.08,'sawtooth',0.06,-100);}
 };
+
+// ---------- música de fondo (chiptune por mundo) ----------
+let musicOn=true, musOsc=null, musBass=null, musGain=null, musTimer=null, musStep=0;
+// escala de notas (Hz) base
+const NT={C3:130.8,D3:146.8,E3:164.8,F3:174.6,G3:196,A3:220,B3:246.9,
+  C4:261.6,D4:293.7,E4:329.6,F4:349.2,G4:392,A4:440,B4:493.9,C5:523.3,D5:587.3,E5:659.3};
+// melodías por mundo: [notas (semicorcheas), bajo]
+const TUNES=[
+  {mel:['E4','G4','A4','G4','E4','D4','E4',0,'C4','E4','G4','E4','D4',0,'C4',0],
+   bass:['A3',0,'A3',0,'F3',0,'F3',0,'C3',0,'C3',0,'G3',0,'G3',0],tempo:140,wave:'square'},
+  {mel:['G4','A4','C5','A4','G4','F4','G4',0,'E4','G4','C5',0,'D5','C5','A4',0],
+   bass:['C3',0,'G3',0,'C3',0,'F3',0,'C3',0,'G3',0,'A3',0,'F3',0],tempo:152,wave:'square'},
+  {mel:['A4','C5','B4','A4','G4','A4',0,'E4','F4','A4','G4','E4','D4',0,'E4',0],
+   bass:['D3',0,'D3',0,'A3',0,'A3',0,'B3',0,'B3',0,'F3',0,'G3',0],tempo:120,wave:'triangle'},
+  {mel:['E4','E4','G4','E4','D4','C4','D4',0,'E4','G4','A4','G4','F4','D4','E4',0],
+   bass:['A3','A3',0,'A3','F3','F3',0,'F3','C3','C3',0,'C3','G3','G3',0,'G3'],tempo:158,wave:'sawtooth'},
+  {mel:['C4','E4','G4','C5','B4','G4','E4',0,'A4','C5','E5','C5','B4','G4','A4',0],
+   bass:['C3',0,'C3',0,'G3',0,'G3',0,'A3',0,'A3',0,'F3',0,'G3',0],tempo:148,wave:'sawtooth'}];
+function musNote(freq,dur,wave,vol,dest){
+  if(!freq)return;
+  const a=ac(),o=a.createOscillator(),g=a.createGain();
+  o.type=wave;o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,a.currentTime);
+  g.gain.linearRampToValueAtTime(vol,a.currentTime+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+dur);
+  o.connect(g);g.connect(dest);o.start();o.stop(a.currentTime+dur+0.02);
+}
+function startMusic(){
+  if(musTimer||!musicOn)return;
+  try{ac();}catch(e){return;}
+  if(!musGain){musGain=ac().createGain();musGain.gain.value=0.5;musGain.connect(ac().destination);}
+  const tune=TUNES[level]||TUNES[0];
+  const beat=60000/tune.tempo/4;
+  musStep=0;
+  musTimer=setInterval(()=>{
+    if(!musicOn||state!=='play'){return;}
+    const tn=TUNES[level]||TUNES[0];
+    const i=musStep%16;
+    musNote(NT[tn.mel[i]],beat/1000*1.6,tn.wave,0.05,musGain);
+    musNote(NT[tn.bass[i]]/2||0,beat/1000*1.8,'triangle',0.06,musGain);
+    if(i%4===0)noiseHat(0.03);
+    musStep++;
+  },beat);
+}
+function noiseHat(v){try{const a=ac(),n=a.sampleRate*0.03,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const s=a.createBufferSource(),g=a.createGain();s.buffer=b;g.gain.value=v;
+  s.connect(g);g.connect(musGain||a.destination);s.start();}catch(e){}}
+function stopMusic(){if(musTimer){clearInterval(musTimer);musTimer=null;}}
+function restartMusic(){stopMusic();if(musicOn&&state==='play')startMusic();}
+function toggleMusic(){musicOn=!musicOn;if(musicOn){if(state==='play')startMusic();}else stopMusic();sfx.tick();}
 
 // ---------- dificultad ----------
 const DIFFS=[
@@ -136,12 +197,77 @@ cv.addEventListener('mousemove',e=>{
 cv.addEventListener('mousedown',e=>{e.preventDefault();mouse.down=true;ac();
   if(state==='title'&&mouse.y>156&&mouse.y<176){
     diffI=mouse.x<W/3?0:(mouse.x<2*W/3?1:2);sfx.tick();return;}
+  if(mouse.x>W-22&&mouse.y<22){toggleMusic();mouse.down=false;return;}
   if(state!=='play')onEnter();});
 cv.addEventListener('mouseup',()=>{mouse.down=false;});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-const L=()=>keys['arrowleft']||keys['a'],R=()=>keys['arrowright']||keys['d'],
-      FIRE=()=>keys['j']||keys['x']||mouse.down,
-      JUMP=()=>keys[' ']||keys['arrowup']||keys['w'],GREN=()=>keys['k']||keys['c'];
+
+// ---------- controles táctiles ----------
+const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+const tMove={id:null,ox:0,oy:0,dx:0,dy:0};
+const tAim={id:null,ang:0,active:false};
+let tGren=false,tE=false;
+// botones (coords del lienzo)
+const BTN={
+  gren:{x:200,y:240,r:16,lbl:'GRA'},
+  jeep:{x:248,y:240,r:16,lbl:'E'},
+  music:{x:W-12,y:11,r:11,lbl:'M'}
+};
+function toCanvas(t){const r=cv.getBoundingClientRect();
+  return {x:(t.clientX-r.left)*W/r.width,y:(t.clientY-r.top)*H/r.height};}
+function inBtn(p,b){return (p.x-b.x)**2+(p.y-b.y)**2<(b.r+6)**2;}
+function handleTouchStart(e){
+  e.preventDefault();ac();
+  for(const t of e.changedTouches){
+    const p=toCanvas(t);
+    if(inBtn(p,BTN.music)){toggleMusic();continue;}
+    if(state!=='play'){
+      if(state==='title'&&p.y>150&&p.y<182){diffI=p.x<W/3?0:(p.x<2*W/3?1:2);sfx.tick();}
+      else onEnter();
+      continue;
+    }
+    if(inBtn(p,BTN.gren)){tGren=true;t._role='gren';continue;}
+    if(inBtn(p,BTN.jeep)){tE=true;t._role='jeep';continue;}
+    if(p.x<W/2){ // joystick de movimiento
+      if(tMove.id===null){tMove.id=t.identifier;tMove.ox=p.x;tMove.oy=p.y;tMove.dx=0;tMove.dy=0;}
+    }else{ // stick de apuntado + disparo
+      tAim.id=t.identifier;tAim.active=true;updateAim(p);
+    }
+  }
+}
+function updateAim(p){
+  // apunta desde el personaje hacia el dedo (en coords de mundo)
+  const wx=p.x+camX,wy=p.y;
+  if(player&&!player.dead)tAim.ang=Math.atan2(wy-shoulderY(),wx-player.x);
+}
+function handleTouchMove(e){
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    const p=toCanvas(t);
+    if(t.identifier===tMove.id){
+      let dx=p.x-tMove.ox,dy=p.y-tMove.oy;const m=Math.hypot(dx,dy)||1,mx=Math.min(m,34);
+      tMove.dx=dx/m*(mx/34);tMove.dy=dy/m*(mx/34);
+    }else if(t.identifier===tAim.id){updateAim(p);}
+  }
+}
+function handleTouchEnd(e){
+  for(const t of e.changedTouches){
+    if(t.identifier===tMove.id){tMove.id=null;tMove.dx=0;tMove.dy=0;}
+    if(t.identifier===tAim.id){tAim.id=null;tAim.active=false;}
+    if(t._role==='gren')tGren=false;
+    if(t._role==='jeep')tE=false;
+  }
+}
+cv.addEventListener('touchstart',handleTouchStart,{passive:false});
+cv.addEventListener('touchmove',handleTouchMove,{passive:false});
+cv.addEventListener('touchend',handleTouchEnd,{passive:false});
+cv.addEventListener('touchcancel',handleTouchEnd,{passive:false});
+
+const L=()=>keys['arrowleft']||keys['a']||(tMove.id!==null&&tMove.dx<-0.3),
+      R=()=>keys['arrowright']||keys['d']||(tMove.id!==null&&tMove.dx>0.3),
+      FIRE=()=>keys['j']||keys['x']||mouse.down||tAim.active,
+      JUMP=()=>keys[' ']||keys['arrowup']||keys['w']||(tMove.id!==null&&tMove.dy<-0.55),
+      GREN=()=>keys['k']||keys['c']||tGren;
 let eLatch=false;
 
 // ---------- armas ----------
@@ -204,9 +330,9 @@ function respawn(){
   for(const s of spawns)if(s.x<camX+W)s.done=true;
 }
 function onEnter(){
-  if(state==='title'){newGame();state='play';}
-  else if(state==='inter'){nextLevel();state='play';}
-  else if(state==='gameover'||state==='win'){state='title';}
+  if(state==='title'){newGame();state='play';restartMusic();}
+  else if(state==='inter'){nextLevel();state='play';restartMusic();}
+  else if(state==='gameover'||state==='win'){state='title';stopMusic();}
 }
 
 // ---------- helpers ----------
@@ -217,6 +343,7 @@ function pbox(){
 }
 function shoulderY(){return player.inVeh?GROUND-22:player.y-(player.crouch?9:14);}
 function aimAngle(){
+  if(tAim.active)return tAim.ang;
   const wx=mouse.x+camX,wy=mouse.y;
   return Math.atan2(wy-shoulderY(),wx-player.x);
 }
@@ -301,7 +428,7 @@ function enemyShoot(e,spd,fromX,fromY){
 // ---------- update ----------
 function update(){
   frame++;
-  if(state==='inter'){interT++;if(interT>300){nextLevel();state='play';}return;}
+  if(state==='inter'){interT++;if(interT>300){nextLevel();state='play';restartMusic();}return;}
   if(state!=='play')return;
   if(shake>0)shake*=0.85;
   const p=player,T=theme();
@@ -310,13 +437,13 @@ function update(){
   if(p.dead){
     p.deadT++;
     if(p.deadT>90){
-      if(p.lives<=1){state='gameover';}
+      if(p.lives<=1){state='gameover';stopMusic();}
       else{const sc=score;respawn();score=sc;}
     }
   }else{
     p.aim=aimAngle();
     p.face=Math.cos(p.aim)>=0?1:-1;
-    const eNow=keys['e']||keys['f'];
+    const eNow=keys['e']||keys['f']||tE;
     if(eNow&&!eLatch){
       if(p.inVeh){p.inVeh.face=p.face;p.inVeh=null;}
       else if(p.onGround){const v=rides.find(v=>Math.abs(v.x-p.x)<26);
@@ -518,8 +645,8 @@ function update(){
   }
   if(flags.win){flags.winT++;
     if(flags.winT>120){
-      if(level<LAST){state='inter';interT=0;sfx.level();}
-      else state='win';
+      if(level<LAST){state='inter';interT=0;sfx.level();stopMusic();}
+      else {state='win';stopMusic();}
     }}
 
   // ----- balas del jugador -----
@@ -1143,6 +1270,7 @@ function drawHUD(){
   }
 }
 function drawCrosshair(){
+  if(isTouch)return;
   const mx=mouse.x,my=mouse.y;
   ctx.strokeStyle='rgba(255,60,60,0.9)';ctx.lineWidth=1;
   ctx.beginPath();ctx.arc(mx,my,5,0,7);ctx.stroke();
@@ -1201,15 +1329,20 @@ function draw(){
   ctx.restore();
   drawWeather();
 
-  if(state==='play'){drawHUD();drawCrosshair();return;}
+  if(state==='play'){drawHUD();if(isTouch)drawTouch();drawMusicBtn();drawCrosshair();return;}
   ctx.fillStyle='rgba(0,0,10,0.65)';ctx.fillRect(0,0,W,H);
   if(state==='title'){
     center('COMMANDO',60,32,'#ffb347');
     center('CINCO FRENTES',80,12,'#fff');
     center('JUNGLA · DESIERTO · ÁRTICO · CIUDAD · BASE',96,8,'#9fc');
     center('creado por RICARDO EDREIRA',108,8,'#cda');
+    if(isTouch){
+      center('Joystick izq. mover · stick der. apuntar y disparar',126,8,'#bcd');
+      center('botones GRA granada · E jeep · ♪ música',137,8,'#bcd');
+    }else{
     center('RATÓN apuntar/disparar · A D mover · ESPACIO saltar · S agacharse',126,8,'#bcd');
     center('K granada · E subir/bajar del JEEP · cúbrete tras las cajas',137,8,'#bcd');
+    }
     // selector de dificultad
     center('DIFICULTAD  (pulsa 1, 2 o 3 / clic)',152,8,'#888');
     for(let i=0;i<3;i++){
@@ -1241,7 +1374,53 @@ function draw(){
     center('un juego de RICARDO EDREIRA',166,8,'#cda');
     if(Math.floor(frame/30)%2===0)center('CLIC O ENTER PARA VOLVER',188,10,'#ffe97a');
   }
+  drawMusicBtn();
   drawCrosshair();
+}
+function drawMusicBtn(){
+  const b=BTN.music;
+  px(b.x-9,b.y-7,18,15,'rgba(0,0,12,0.5)');
+  // altavoz
+  px(b.x-6,b.y-2,3,5,'#cda');
+  px(b.x-3,b.y-4,3,9,'#cda');
+  if(musicOn){px(b.x+1,b.y-4,1,9,'#7e6');px(b.x+3,b.y-2,1,5,'#7e6');}
+  else{ctx.strokeStyle='#e55';ctx.lineWidth=1;ctx.beginPath();
+    ctx.moveTo(b.x+1,b.y-4);ctx.lineTo(b.x+5,b.y+4);ctx.stroke();}
+}
+function drawTouch(){
+  ctx.globalAlpha=0.55;
+  // joystick de movimiento
+  if(tMove.id!==null){
+    ctx.strokeStyle='#9cf';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(tMove.ox,tMove.oy,30,0,7);ctx.stroke();
+    ctx.fillStyle='#cdeaff';
+    ctx.beginPath();ctx.arc(tMove.ox+tMove.dx*30,tMove.oy+tMove.dy*30,12,0,7);ctx.fill();
+  }else{
+    ctx.strokeStyle='rgba(160,200,255,0.5)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(55,212,30,0,7);ctx.stroke();
+    ctx.fillStyle='rgba(160,200,255,0.35)';
+    ctx.beginPath();ctx.arc(55,212,11,0,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.6)';ctx.font='7px monospace';ctx.textAlign='center';
+    ctx.fillText('MOVER',55,250);ctx.textAlign='left';
+  }
+  // stick de apuntado
+  ctx.strokeStyle=tAim.active?'#f88':'rgba(255,130,130,0.5)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(425,212,30,0,7);ctx.stroke();
+  ctx.fillStyle=tAim.active?'#fbb':'rgba(255,130,130,0.3)';
+  ctx.beginPath();ctx.arc(425,212,11,0,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.6)';ctx.font='7px monospace';ctx.textAlign='center';
+  ctx.fillText('DISPARO',425,250);ctx.textAlign='left';
+  // botones
+  for(const k of['gren','jeep']){const b=BTN[k];
+    const pressed=(k==='gren'&&tGren)||(k==='jeep'&&tE);
+    ctx.fillStyle=pressed?'rgba(255,230,120,0.6)':'rgba(0,0,12,0.45)';
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='8px monospace';ctx.textAlign='center';
+    ctx.fillText(b.lbl,b.x,b.y+3);ctx.textAlign='left';
+  }
+  ctx.globalAlpha=1;
 }
 
 // ---------- bucle ----------

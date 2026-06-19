@@ -51,5 +51,9 @@ Descarga `index.html` y ábrelo en cualquier navegador. Eso es todo.
 - Efectos de sonido generados proceduralmente (osciladores + buffers de ruido)
 - Balística real en los obuses de tanque y granadas (gravedad + colisión)
 
+## Licencia
+
+Distribuido bajo licencia [MIT](LICENSE). Libre para usar, modificar y compartir.
+
 ---
 Proyecto de portafolio de **Ricardo Edreira**. ¡PRs y sugerencias bienvenidas!
